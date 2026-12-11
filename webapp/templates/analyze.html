@@ -1,0 +1,437 @@
+{% extends "base.html" %}
+{% block title %}Analyze Email{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="page-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    Email Analysis
+  </h1>
+  <p class="page-subtitle">Paste an email or upload an .eml file to scan for phishing</p>
+</div>
+
+<div class="analyze-layout">
+  <!-- Input Panel -->
+  <div class="input-panel">
+    <div class="panel-tabs">
+      <button class="tab-btn active" onclick="switchTab('text')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Paste Email
+      </button>
+      <button class="tab-btn" onclick="switchTab('file')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload .eml
+      </button>
+    </div>
+
+    <!-- Text Input Tab -->
+    <div id="tab-text" class="tab-content active">
+      <div class="textarea-wrapper">
+        <textarea
+          id="emailInput"
+          class="email-textarea"
+          placeholder="Paste the full email content here...&#10;&#10;Include headers, body, and any suspicious elements you want to analyze.&#10;&#10;Example:&#10;From: security@paypal-verify.xyz&#10;Subject: URGENT: Your account has been suspended&#10;&#10;Dear Customer, click here immediately to restore access..."
+          rows="18"
+        ></textarea>
+        <div class="textarea-footer">
+          <span id="charCount" class="char-count">0 characters</span>
+          <div class="textarea-actions">
+            <button class="btn-ghost btn-sm" onclick="clearInput()">Clear</button>
+            <button class="btn-ghost btn-sm" onclick="loadSample('phishing')">Load Phishing Sample</button>
+            <button class="btn-ghost btn-sm" onclick="loadSample('legit')">Load Legit Sample</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- File Upload Tab -->
+    <div id="tab-file" class="tab-content">
+      <div class="file-drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="drop-text">
+          <strong>Drop your .eml file here</strong>
+          <span>or click to browse</span>
+        </div>
+        <div class="drop-hint">Supports .eml and .txt email files</div>
+        <input type="file" id="fileInput" accept=".eml,.txt,.msg" class="hidden-input">
+        <div id="fileName" class="file-name"></div>
+      </div>
+    </div>
+
+    <!-- Analyze Button -->
+    <div class="analyze-controls">
+      <button id="analyzeBtn" class="btn-analyze" onclick="analyzeEmail()">
+        <div id="btnContent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Analyze with PhisGuard AI
+        </div>
+        <div id="btnLoading" class="btn-loading hidden">
+          <div class="spinner"></div>
+          Analyzing...
+        </div>
+      </button>
+    </div>
+
+    <!-- Options -->
+    <div class="analysis-options">
+      <label class="option-toggle">
+        <input type="checkbox" id="optDetailed" checked>
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        Detailed explanation
+      </label>
+      <label class="option-toggle">
+        <input type="checkbox" id="optHeaders">
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        Show raw header analysis
+      </label>
+    </div>
+  </div>
+
+  <!-- Result Panel -->
+  <div class="result-panel" id="resultPanel" style="display:none;">
+    <div class="result-header" id="resultHeader">
+      <div class="result-verdict" id="resultVerdict"></div>
+      <div class="result-confidence" id="resultConfidence"></div>
+    </div>
+
+    <!-- Risk Gauge -->
+    <div class="gauge-container">
+      <canvas id="gaugeChart" width="200" height="120"></canvas>
+      <div class="gauge-label" id="gaugeLabel"></div>
+    </div>
+
+    <!-- Model Scores -->
+    <div class="model-scores-section">
+      <h4 class="scores-title">Model Consensus</h4>
+      <div id="modelScores" class="model-scores-list"></div>
+    </div>
+
+    <!-- Top Indicators -->
+    <div class="indicators-section" id="indicatorsSection" style="display:none;">
+      <h4 class="indicators-title">⚠️ Phishing Indicators</h4>
+      <div id="indicatorsList" class="indicators-list"></div>
+    </div>
+
+    <!-- URL Analysis -->
+    <div class="url-section" id="urlSection" style="display:none;">
+      <h4 class="url-title">🔗 URL Analysis</h4>
+      <div id="urlList" class="url-list"></div>
+    </div>
+
+    <!-- Explanation -->
+    <div class="explanation-box" id="explanationBox">
+      <div class="explanation-text" id="explanationText"></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="recommendations-box" id="recommendationsBox" style="display:none;">
+      <h4>📋 Recommendations</h4>
+      <div id="recommendationsList"></div>
+    </div>
+
+    <!-- Actions -->
+    <div class="result-actions">
+      <button class="btn-ghost" onclick="copyResult()">📋 Copy Report</button>
+      <button class="btn-ghost" onclick="resetAnalysis()">🔄 Analyze Another</button>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-title">No Analysis Yet</div>
+    <div class="empty-text">Paste an email or upload a file to begin</div>
+    <div class="empty-tips">
+      <div class="tip-item">💡 Tip: Include email headers for best accuracy</div>
+      <div class="tip-item">💡 Tip: .eml files contain full header metadata</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PHISHING_SAMPLE = `From: security-alert@paypa1-verify.xyz
+To: victim@example.com
+Subject: URGENT: Your PayPal Account Has Been Suspended!
+Reply-To: collect@hacker-domain.ml
+Date: Mon, 20 Nov 2024 10:30:00 +0000
+
+Dear Valued Customer,
+
+We have detected UNUSUAL ACTIVITY on your PayPal account. 
+Your account has been TEMPORARILY SUSPENDED to prevent unauthorized transactions.
+
+You must verify your identity IMMEDIATELY to restore access.
+Failure to do so within 24 HOURS will result in PERMANENT ACCOUNT CLOSURE.
+
+Click here to verify your account now:
+http://192.168.100.50/paypal-verify/login?token=abc123
+
+Enter your:
+- Full name
+- Date of birth
+- Credit card number and CVV
+- Online banking password
+
+This is your FINAL WARNING. Act now!
+
+PayPal Security Team`;
+
+const LEGIT_SAMPLE = `From: orders@amazon.com
+To: customer@gmail.com
+Subject: Your Amazon order #123-456-7890 has shipped!
+Date: Mon, 20 Nov 2024 09:15:00 +0000
+
+Hi John,
+
+Great news! Your order has shipped and is on its way.
+
+Order #123-456-7890
+Estimated delivery: Wednesday, November 22
+
+Items:
+- Python Machine Learning Book (x1) - $39.99
+
+You can track your package at:
+https://www.amazon.com/gp/your-account/order-history
+
+Thanks for shopping with us!
+Amazon Customer Service`;
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  event.target.closest('.tab-btn').classList.add('active');
+}
+
+function loadSample(type) {
+  document.getElementById('emailInput').value = type === 'phishing' ? PHISHING_SAMPLE : LEGIT_SAMPLE;
+  updateCharCount();
+  switchTab('text');
+  document.querySelectorAll('.tab-btn')[0].classList.add('active');
+}
+
+function clearInput() {
+  document.getElementById('emailInput').value = '';
+  updateCharCount();
+}
+
+function updateCharCount() {
+  const len = document.getElementById('emailInput').value.length;
+  document.getElementById('charCount').textContent = len.toLocaleString() + ' characters';
+}
+
+document.getElementById('emailInput')?.addEventListener('input', updateCharCount);
+
+// File drag and drop
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone?.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone?.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone?.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+fileInput?.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  document.getElementById('fileName').textContent = '📎 ' + file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('emailInput').value = e.target.result;
+    updateCharCount();
+  };
+  reader.readAsText(file);
+}
+
+async function analyzeEmail() {
+  const emailText = document.getElementById('emailInput').value.trim();
+  if (!emailText) { showError('Please paste an email or upload a file first.'); return; }
+
+  setLoading(true);
+
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailText })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error || 'Analysis failed');
+    }
+
+    const data = await response.json();
+    displayResult(data);
+
+  } catch (err) {
+    showError('Analysis failed: ' + err.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setLoading(loading) {
+  const btn = document.getElementById('analyzeBtn');
+  document.getElementById('btnContent').classList.toggle('hidden', loading);
+  document.getElementById('btnLoading').classList.toggle('hidden', !loading);
+  btn.disabled = loading;
+}
+
+function displayResult(data) {
+  const panel = document.getElementById('resultPanel');
+  const empty = document.getElementById('emptyState');
+  panel.style.display = 'block';
+  empty.style.display = 'none';
+
+  const isPhishing = data.is_phishing;
+  const confidence = data.confidence;
+  const riskLevel = data.risk_level;
+
+  // Header
+  document.getElementById('resultHeader').className = 'result-header ' + (isPhishing ? 'result-phishing' : 'result-legitimate');
+  document.getElementById('resultVerdict').innerHTML = isPhishing
+    ? '<span class="verdict-icon">🚨</span><span class="verdict-text">PHISHING DETECTED</span>'
+    : '<span class="verdict-icon">✅</span><span class="verdict-text">LEGITIMATE EMAIL</span>';
+  const displayConfidence = isPhishing ? confidence : (1.0 - confidence);
+  document.getElementById('resultConfidence').innerHTML =
+    `<div class="confidence-pct">${(displayConfidence * 100).toFixed(1)}%</div><div class="confidence-label">Confidence</div>`;
+
+  // Gauge
+  drawGauge(confidence, isPhishing);
+  document.getElementById('gaugeLabel').textContent = riskLevel + ' RISK';
+  document.getElementById('gaugeLabel').className = 'gauge-label risk-' + riskLevel.toLowerCase();
+
+  // Model scores
+  const scoresEl = document.getElementById('modelScores');
+  scoresEl.innerHTML = '';
+  if (data.model_scores) {
+    Object.entries(data.model_scores).forEach(([name, score]) => {
+      const bar = document.createElement('div');
+      bar.className = 'score-item';
+      bar.innerHTML = `
+        <span class="score-name">${name.replace('_', ' ')}</span>
+        <div class="score-bar-wrap">
+          <div class="score-bar ${score >= 0.5 ? 'score-bar-danger' : 'score-bar-safe'}" 
+               style="width: ${(score * 100).toFixed(0)}%"></div>
+        </div>
+        <span class="score-pct">${(score * 100).toFixed(0)}%</span>`;
+      scoresEl.appendChild(bar);
+    });
+  }
+
+  // Indicators
+  const explanation = data.explanation_detail;
+  if (explanation && explanation.indicators && explanation.indicators.length > 0) {
+    document.getElementById('indicatorsSection').style.display = 'block';
+    const list = document.getElementById('indicatorsList');
+    list.innerHTML = explanation.indicators.map(ind => `
+      <div class="indicator-item severity-${ind.severity.toLowerCase()}">
+        <div class="indicator-header">
+          <span class="severity-badge">${ind.severity}</span>
+          <span class="indicator-title">${ind.title}</span>
+        </div>
+        <div class="indicator-detail">${ind.detail}</div>
+      </div>`).join('');
+  }
+
+  // URLs
+  if (data.url_analysis && data.url_analysis.total_urls > 0) {
+    document.getElementById('urlSection').style.display = 'block';
+    const urlList = document.getElementById('urlList');
+    urlList.innerHTML = `<div class="url-count">Found ${data.url_analysis.total_urls} URL(s)</div>`;
+    if (data.url_analysis.urls) {
+      data.url_analysis.urls.slice(0, 5).forEach(url => {
+        const div = document.createElement('div');
+        div.className = 'url-item';
+        const isRisky = url.includes('http://') || url.match(/\d+\.\d+\.\d+\.\d+/);
+        div.innerHTML = `<span class="url-risk-dot ${isRisky ? 'dot-red' : 'dot-green'}"></span><span class="url-text">${url.length > 60 ? url.substring(0, 60) + '...' : url}</span>`;
+        urlList.appendChild(div);
+      });
+    }
+  }
+
+  // Explanation
+  if (explanation && explanation.summary) {
+    document.getElementById('explanationText').textContent = explanation.summary;
+  } else if (data.explanation) {
+    document.getElementById('explanationText').textContent = data.explanation;
+  }
+
+  // Recommendations
+  if (explanation && explanation.recommendations) {
+    document.getElementById('recommendationsBox').style.display = 'block';
+    document.getElementById('recommendationsList').innerHTML =
+      explanation.recommendations.map(r => `<div class="rec-item">${r}</div>`).join('');
+  }
+
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function drawGauge(value, isPhishing) {
+  const canvas = document.getElementById('gaugeChart');
+  const ctx = canvas.getContext('2d');
+  const cx = 100, cy = 100, r = 80;
+
+  ctx.clearRect(0, 0, 200, 120);
+
+  // Background arc
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, 0);
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = '#1e2d3d';
+  ctx.stroke();
+
+  // Value arc
+  const angle = Math.PI + value * Math.PI;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, angle);
+  ctx.lineWidth = 16;
+  const gradient = ctx.createLinearGradient(20, 0, 180, 0);
+  gradient.addColorStop(0, '#00d4aa');
+  gradient.addColorStop(0.5, '#ffd700');
+  gradient.addColorStop(1, '#ff4444');
+  ctx.strokeStyle = gradient;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Center text
+  ctx.fillStyle = isPhishing ? '#ff4444' : '#00d4aa';
+  ctx.font = 'bold 20px Inter';
+  ctx.textAlign = 'center';
+  ctx.fillText((value * 100).toFixed(0) + '%', cx, cy + 10);
+}
+
+function showError(msg) {
+  const empty = document.getElementById('emptyState');
+  empty.innerHTML = `<div class="empty-icon">❌</div><div class="empty-title">Error</div><div class="empty-text">${msg}</div>`;
+  empty.style.display = 'flex';
+}
+
+function resetAnalysis() {
+  document.getElementById('resultPanel').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('emailInput').value = '';
+  updateCharCount();
+  document.getElementById('indicatorsSection').style.display = 'none';
+  document.getElementById('urlSection').style.display = 'none';
+  document.getElementById('recommendationsBox').style.display = 'none';
+}
+
+function copyResult() {
+  const text = document.getElementById('explanationText').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = event.target;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy Report', 2000);
+  });
+}
+</script>
+{% endblock %}

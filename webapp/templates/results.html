@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="page-icon"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Analysis Results
+  </h1>
+  <p class="page-subtitle">Last analysis result — <a href="/analyze" class="text-cyan">run a new analysis</a></p>
+</div>
+
+{% if result %}
+<div class="results-layout">
+  <div class="result-summary-card {% if result.is_phishing %}card-danger{% else %}card-success{% endif %}">
+    <div class="summary-verdict">
+      {% if result.is_phishing %}
+        <span class="verdict-badge badge-phishing">🚨 PHISHING DETECTED</span>
+      {% else %}
+        <span class="verdict-badge badge-legit">✅ LEGITIMATE</span>
+      {% endif %}
+    </div>
+    <div class="summary-stats">
+      <div class="summary-stat">
+        <div class="ss-value">{% if result.is_phishing %}{{ (result.confidence * 100)|round(1) }}{% else %}{{ ((1 - result.confidence) * 100)|round(1) }}{% endif %}%</div>
+        <div class="ss-label">Confidence</div>
+      </div>
+      <div class="summary-stat">
+        <div class="ss-value {{ 'text-danger' if result.is_phishing else 'text-success' }}">{{ result.risk_level }}</div>
+        <div class="ss-label">Risk Level</div>
+      </div>
+      <div class="summary-stat">
+        <div class="ss-value">{{ result.processing_time_ms|round(0) }}ms</div>
+        <div class="ss-label">Process Time</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="results-detail">
+    <div class="detail-card">
+      <h3>Model Scores</h3>
+      {% if result.model_scores %}
+      {% for name, score in result.model_scores.items() %}
+      <div class="model-score-row">
+        <span class="ms-name">{{ name.replace('_', ' ').title() }}</span>
+        <div class="ms-bar-wrap">
+          <div class="ms-bar {% if score >= 0.5 %}ms-danger{% else %}ms-safe{% endif %}" style="width: {{ (score * 100)|round(0) }}%"></div>
+        </div>
+        <span class="ms-pct">{{ (score * 100)|round(1) }}%</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="no-data">Model scores not available. Run training first.</p>
+      {% endif %}
+    </div>
+
+    {% if result.explanation %}
+    <div class="detail-card">
+      <h3>AI Explanation</h3>
+      <p class="explanation-para">{{ result.explanation }}</p>
+    </div>
+    {% endif %}
+
+    {% if result.url_analysis %}
+    <div class="detail-card">
+      <h3>URL Analysis</h3>
+      <div class="url-stats">
+        <span class="url-stat-badge">{{ result.url_analysis.total_urls }} URLs found</span>
+        {% if result.url_analysis.has_ip_urls %}<span class="url-stat-badge badge-warn">⚠️ IP-based URLs</span>{% endif %}
+        {% if result.url_analysis.has_shortened_urls %}<span class="url-stat-badge badge-warn">⚠️ Shortened URLs</span>{% endif %}
+      </div>
+      {% if result.url_analysis.urls %}
+      <ul class="url-list-detail">
+        {% for url in result.url_analysis.urls[:8] %}
+        <li class="url-list-item">
+          <code>{{ url[:70] }}{% if url|length > 70 %}...{% endif %}</code>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if result.email_metadata %}
+    <div class="detail-card">
+      <h3>Email Metadata</h3>
+      <div class="meta-grid">
+        {% if result.email_metadata.sender %}<div class="meta-row"><span class="meta-key">From</span><span class="meta-val">{{ result.email_metadata.sender }}</span></div>{% endif %}
+        {% if result.email_metadata.subject %}<div class="meta-row"><span class="meta-key">Subject</span><span class="meta-val">{{ result.email_metadata.subject }}</span></div>{% endif %}
+        {% if result.email_metadata.sender_domain %}<div class="meta-row"><span class="meta-key">Domain</span><span class="meta-val">{{ result.email_metadata.sender_domain }}</span></div>{% endif %}
+        <div class="meta-row"><span class="meta-key">SPF</span><span class="meta-val {{ 'text-success' if result.email_metadata.spf_pass else 'text-danger' if result.email_metadata.spf_pass == false else '' }}">{{ 'PASS' if result.email_metadata.spf_pass else 'FAIL' if result.email_metadata.spf_pass == false else 'Unknown' }}</span></div>
+        <div class="meta-row"><span class="meta-key">DKIM</span><span class="meta-val {{ 'text-success' if result.email_metadata.dkim_pass else 'text-danger' if result.email_metadata.dkim_pass == false else '' }}">{{ 'PASS' if result.email_metadata.dkim_pass else 'FAIL' if result.email_metadata.dkim_pass == false else 'Unknown' }}</span></div>
+        <div class="meta-row"><span class="meta-key">HTML</span><span class="meta-val">{{ 'Yes' if result.email_metadata.has_html else 'No' }}</span></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<div class="empty-results">
+  <div class="empty-icon">📭</div>
+  <h2>No Results Yet</h2>
+  <p>You haven't analyzed any emails yet.</p>
+  <a href="/analyze" class="btn-primary">Start Analyzing</a>
+</div>
+{% endif %}
+{% endblock %}

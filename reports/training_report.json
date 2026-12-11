@@ -1,0 +1,61 @@
+{
+  "dataset": {
+    "total": 30,
+    "phishing": 15,
+    "legitimate": 15,
+    "feature_count": 85
+  },
+  "models": {
+    "naive_bayes": {
+      "name": "naive_bayes",
+      "is_trained": true,
+      "training_time_s": 0.006,
+      "cv_f1_mean": 0.96,
+      "cv_f1_std": 0.07999999999999999,
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0
+    },
+    "svm": {
+      "name": "svm",
+      "is_trained": true,
+      "training_time_s": 0.053,
+      "cv_f1_mean": 0.96,
+      "cv_f1_std": 0.07999999999999999,
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0
+    },
+    "logistic_regression": {
+      "name": "logistic_regression",
+      "is_trained": true,
+      "training_time_s": 0.068,
+      "cv_f1_mean": 0.96,
+      "cv_f1_std": 0.07999999999999999,
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0
+    },
+    "random_forest": {
+      "name": "random_forest",
+      "is_trained": true,
+      "training_time_s": 0.595,
+      "cv_f1_mean": 0.9199999999999999,
+      "cv_f1_std": 0.09797958971132709,
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0
+    },
+    "gradient_boosting": {
+      "name": "gradient_boosting",
+      "is_trained": true,
+      "training_time_s": 0.089,
+      "cv_f1_mean": 0.9199999999999999,
+      "cv_f1_std": 0.09797958971132709,
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0
+    }
+  },
+  "training_time_s": 26.65
+}

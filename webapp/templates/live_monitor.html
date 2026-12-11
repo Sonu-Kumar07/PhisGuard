@@ -1,0 +1,604 @@
+{% extends "base.html" %}
+{% block title %}Live Inbox Guardian{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">
+        <span class="live-radar-dot"></span>
+        Live Inbox Guardian
+      </h1>
+      <p class="page-subtitle">Real-time IMAP email interception and proactive phishing defense</p>
+    </div>
+    <div class="live-status-pill" id="globalStatusPill">
+      <span class="pulse-indicator disconnected" id="statusPulse"></span>
+      <span id="statusPillText">Inactive</span>
+    </div>
+  </div>
+</div>
+
+<div class="live-grid">
+  <!-- Left Column: Authorization & Config -->
+  <div class="live-sidebar">
+    <div class="card-glass config-card">
+      <div class="card-header-styled">
+        <div class="card-badge">Access Control</div>
+        <h3>Grant Inbox Permission</h3>
+        <p class="card-desc">Authorize PhisGuard to inspect incoming messages securely over SSL (Port 993).</p>
+      </div>
+
+      <form id="connectForm" onsubmit="event.preventDefault(); connectMonitor();">
+        <div class="form-group">
+          <label class="form-label" for="providerSelect">Email Provider</label>
+          <select id="providerSelect" class="form-select" onchange="onProviderChange()">
+            <option value="gmail" selected>Google / Gmail (App Password)</option>
+            <option value="outlook">Outlook / Microsoft 365</option>
+            <option value="yahoo">Yahoo Mail</option>
+            <option value="custom">Custom IMAP Server</option>
+          </select>
+        </div>
+
+        <div class="instruction-box" id="providerInstructions">
+          <strong>💡 Gmail Setup:</strong> Enable 2-Step Verification in your Google Account, go to <em>Security → App Passwords</em>, generate a 16-character password, and paste it below.
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="emailInput">Your Email Address</label>
+          <input type="email" id="emailInput" class="form-input" placeholder="e.g. yourname@gmail.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="passwordInput">
+            App Password / Token
+            <span class="label-hint" title="Your password is never stored on disk and only held in volatile memory while active">🔒 In-Memory Only</span>
+          </label>
+          <input type="password" id="passwordInput" class="form-input" placeholder="•••• •••• •••• ••••" required autocomplete="current-password">
+        </div>
+
+        <div id="customServerFields" class="custom-fields hidden">
+          <div class="form-group">
+            <label class="form-label" for="hostInput">IMAP Host</label>
+            <input type="text" id="hostInput" class="form-input" placeholder="imap.yourserver.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="portInput">IMAP Port (SSL)</label>
+            <input type="number" id="portInput" class="form-input" value="993">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pollInterval">Check Frequency</label>
+          <select id="pollInterval" class="form-select">
+            <option value="10">Every 10 seconds (High Sensitivity)</option>
+            <option value="15" selected>Every 15 seconds (Recommended)</option>
+            <option value="30">Every 30 seconds</option>
+            <option value="60">Every 60 seconds</option>
+          </select>
+        </div>
+
+        <div class="action-buttons-stack">
+          <button type="button" class="btn-secondary w-full" id="btnTest" onclick="testConnection()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Verify Credentials
+          </button>
+
+          <button type="submit" class="btn-primary w-full" id="btnConnect">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Grant Permission & Start Guard
+          </button>
+
+          <button type="button" class="btn-danger w-full hidden" id="btnDisconnect" onclick="disconnectMonitor()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            Revoke Permission & Disconnect
+          </button>
+        </div>
+      </form>
+
+      <div class="demo-card-box">
+        <span class="demo-title">🧪 Want to test without real inbox?</span>
+        <button class="btn-ghost btn-sm w-full mt-2" onclick="injectSimulatedAlert()">
+          Inject Simulated Phishing Stream
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Live Stream & Real-time Telemetry -->
+  <div class="live-main">
+    <!-- Live Telemetry Stats -->
+    <div class="live-stats-bar">
+      <div class="live-metric">
+        <div class="metric-num" id="metricScanned">0</div>
+        <div class="metric-title">Emails Inspected</div>
+      </div>
+      <div class="live-metric metric-danger">
+        <div class="metric-num" id="metricPhishing">0</div>
+        <div class="metric-title">Threats Intercepted</div>
+      </div>
+      <div class="live-metric metric-success">
+        <div class="metric-num" id="metricLegit">0</div>
+        <div class="metric-title">Verified Safe</div>
+      </div>
+      <div class="live-metric">
+        <div class="metric-num" id="metricRatio">0%</div>
+        <div class="metric-title">Threat Ratio</div>
+      </div>
+    </div>
+
+    <!-- Active Shield Header -->
+    <div class="card-glass stream-header-card">
+      <div class="stream-title-row">
+        <div>
+          <h2 class="section-heading">Live Threat Interception Feed</h2>
+          <span class="live-feed-subtitle" id="feedSubtitle">Waiting for inbox authorization...</span>
+        </div>
+        <div class="stream-controls">
+          <button class="btn-ghost btn-sm" id="btnScanNow" onclick="scanNow()" disabled>
+            ⚡ Scan Latest 5 Now
+          </button>
+          <button class="btn-ghost btn-sm" onclick="clearFeedView()">
+            Clear Feed
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Threat Alert Banner (pops up when phishing arrives) -->
+    <div id="liveAlertBanner" class="threat-alert-banner hidden">
+      <div class="alert-pulse-ring">🚨</div>
+      <div class="alert-content">
+        <div class="alert-title">PHISHING EMAIL INTERCEPTED IN REAL TIME!</div>
+        <div class="alert-desc" id="alertBannerText">PhisGuard flagged an incoming threat from your mailbox.</div>
+      </div>
+      <button class="btn-alert-dismiss" onclick="document.getElementById('liveAlertBanner').classList.add('hidden')">✕</button>
+    </div>
+
+    <!-- Stream Container -->
+    <div class="stream-container" id="eventsContainer">
+      <div class="empty-stream" id="emptyStreamState">
+        <div class="radar-scan-anim">
+          <div class="radar-sweep"></div>
+        </div>
+        <h3>Real-Time Monitor Idle</h3>
+        <p>Grant permission on the left to start live IMAP stream scanning.</p>
+        <p class="text-muted text-xs">PhisGuard inspects emails as they arrive and evaluates sender signatures, URLs, and headers.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for full email explanation details -->
+<div id="detailModal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-content card-glass">
+    <div class="modal-header">
+      <h3 id="modalTitle">Threat Breakdown</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <!-- Injected dynamically -->
+    </div>
+  </div>
+</div>
+
+<script>
+let isLiveActive = false;
+let statusPollInterval = null;
+let cachedEvents = [];
+let lastRenderedKey = "";
+
+const PROVIDER_DATA = {
+  gmail: {
+    host: "imap.gmail.com",
+    port: 993,
+    note: "<strong>💡 Gmail Setup:</strong> Enable 2-Step Verification in Google Account, go to <em>Security → App Passwords</em>, create a 16-character password, and paste it below."
+  },
+  outlook: {
+    host: "outlook.office365.com",
+    port: 993,
+    note: "<strong>💡 Outlook Setup:</strong> Use your Microsoft 365 / Outlook email address. If 2FA is active, generate an App Password in your Microsoft Account security page."
+  },
+  yahoo: {
+    host: "imap.mail.yahoo.com",
+    port: 993,
+    note: "<strong>💡 Yahoo Setup:</strong> Go to Yahoo Account Security → Generate App Password, and paste the generated token."
+  },
+  custom: {
+    host: "",
+    port: 993,
+    note: "<strong>💡 Custom IMAP:</strong> Enter your mail server's IMAP host and SSL port (usually 993)."
+  }
+};
+
+function onProviderChange() {
+  const p = document.getElementById("providerSelect").value;
+  const data = PROVIDER_DATA[p] || PROVIDER_DATA.custom;
+  document.getElementById("providerInstructions").innerHTML = data.note;
+
+  const customFields = document.getElementById("customServerFields");
+  if (p === "custom") {
+    customFields.classList.remove("hidden");
+  } else {
+    customFields.classList.add("hidden");
+    document.getElementById("hostInput").value = data.host;
+    document.getElementById("portInput").value = data.port;
+  }
+}
+
+async function testConnection() {
+  const email = document.getElementById("emailInput").value.trim();
+  const password = document.getElementById("passwordInput").value.trim();
+  const p = document.getElementById("providerSelect").value;
+  const host = p === "custom" ? document.getElementById("hostInput").value.trim() : PROVIDER_DATA[p].host;
+  const port = p === "custom" ? parseInt(document.getElementById("portInput").value || "993") : PROVIDER_DATA[p].port;
+
+  if (!email || !password) {
+    showToast("Please enter both email and App Password.", "error");
+    return;
+  }
+
+  const btn = document.getElementById("btnTest");
+  const oldText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-sm"></span> Testing SSL...`;
+
+  try {
+    const res = await fetch("/api/live/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, host, port })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showToast("✅ Connection Verified! You can now start the guard.", "success");
+    } else {
+      showToast("❌ " + (data.message || "Failed to authenticate"), "error");
+    }
+  } catch (err) {
+    showToast("Network error: " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = oldText;
+  }
+}
+
+async function connectMonitor() {
+  const email = document.getElementById("emailInput").value.trim();
+  const password = document.getElementById("passwordInput").value.trim();
+  const provider = document.getElementById("providerSelect").value;
+  const host = provider === "custom" ? document.getElementById("hostInput").value.trim() : PROVIDER_DATA[provider].host;
+  const port = provider === "custom" ? parseInt(document.getElementById("portInput").value || "993") : PROVIDER_DATA[provider].port;
+  const pollInterval = parseInt(document.getElementById("pollInterval").value || "15");
+
+  if (!email || !password) {
+    showToast("Email address and App Password are required.", "error");
+    return;
+  }
+
+  const btn = document.getElementById("btnConnect");
+  const oldText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-sm"></span> Activating Guard...`;
+
+  try {
+    const res = await fetch("/api/live/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, provider, host, port, poll_interval: pollInterval })
+    });
+
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showToast("🛡️ Live Guard Activated! Proactively scanning your inbox.", "success");
+      setUIConnected(email);
+      startPolling();
+    } else {
+      showToast("Failed to connect: " + (data.message || "Unknown error"), "error");
+    }
+  } catch (err) {
+    showToast("Error connecting: " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = oldText;
+  }
+}
+
+async function disconnectMonitor() {
+  try {
+    const res = await fetch("/api/live/disconnect", { method: "POST" });
+    const data = await res.json();
+    showToast(data.message || "Disconnected.", "info");
+    setUIDisconnected();
+    stopPolling();
+  } catch (err) {
+    showToast("Error disconnecting: " + err.message, "error");
+  }
+}
+
+async function scanNow() {
+  const btn = document.getElementById("btnScanNow");
+  btn.disabled = true;
+  btn.textContent = "Scanning...";
+
+  try {
+    const res = await fetch("/api/live/scan-now", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ limit: 5 })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showToast(`Scan complete: checked ${data.scanned_count} recent emails.`, "success");
+      pollStatus();
+    } else {
+      showToast(data.message || "Scan failed", "error");
+    }
+  } catch (err) {
+    showToast("Scan error: " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "⚡ Scan Latest 5 Now";
+  }
+}
+
+function setUIConnected(email) {
+  isLiveActive = true;
+  document.getElementById("btnConnect").classList.add("hidden");
+  document.getElementById("btnDisconnect").classList.remove("hidden");
+  document.getElementById("btnScanNow").disabled = false;
+  document.getElementById("emailInput").disabled = true;
+  document.getElementById("passwordInput").disabled = true;
+  document.getElementById("providerSelect").disabled = true;
+
+  const pulse = document.getElementById("statusPulse");
+  pulse.className = "pulse-indicator connected";
+  document.getElementById("statusPillText").textContent = "Shield Active";
+  document.getElementById("feedSubtitle").textContent = `Proactive guard enabled for ${email}`;
+}
+
+function setUIDisconnected() {
+  isLiveActive = false;
+  document.getElementById("btnConnect").classList.remove("hidden");
+  document.getElementById("btnDisconnect").classList.add("hidden");
+  document.getElementById("btnScanNow").disabled = true;
+  document.getElementById("emailInput").disabled = false;
+  document.getElementById("passwordInput").disabled = false;
+  document.getElementById("providerSelect").disabled = false;
+
+  const pulse = document.getElementById("statusPulse");
+  pulse.className = "pulse-indicator disconnected";
+  document.getElementById("statusPillText").textContent = "Inactive";
+  document.getElementById("feedSubtitle").textContent = "Inbox monitoring is currently stopped.";
+}
+
+async function pollStatus() {
+  try {
+    const res = await fetch("/api/live/status");
+    if (!res.ok) return;
+    const data = await res.json();
+
+    if (data.is_running) {
+      if (!isLiveActive) {
+        setUIConnected(data.email_address);
+        startPolling();
+      }
+    } else {
+      if (isLiveActive) {
+        setUIDisconnected();
+      }
+      stopPolling();
+    }
+
+    // Update metrics
+    document.getElementById("metricScanned").textContent = (data.metrics?.scanned_count || 0).toLocaleString();
+    document.getElementById("metricPhishing").textContent = (data.metrics?.phishing_count || 0).toLocaleString();
+    document.getElementById("metricLegit").textContent = (data.metrics?.legit_count || 0).toLocaleString();
+    document.getElementById("metricRatio").textContent = (data.metrics?.threat_ratio || 0) + "%";
+
+    // Render events only if changed
+    if (data.recent_events && data.recent_events.length > 0) {
+      renderEvents(data.recent_events);
+    }
+  } catch (_) {}
+}
+
+function renderEvents(events) {
+  const currentKey = events.map(e => e.id + "_" + e.timestamp).join(",");
+  if (currentKey === lastRenderedKey) {
+    return; // Data has not changed - do not touch the DOM or re-animate
+  }
+  lastRenderedKey = currentKey;
+  cachedEvents = events;
+
+  const container = document.getElementById("eventsContainer");
+  const empty = document.getElementById("emptyStreamState");
+  if (empty) empty.style.display = "none";
+
+  container.innerHTML = "";
+
+  events.forEach((ev, idx) => {
+    const item = document.createElement("div");
+    item.className = "stream-item " + (ev.is_phishing ? "threat-card" : "safe-card");
+
+    const badgeClass = ev.is_phishing ? "badge-danger" : "badge-safe";
+    const verdictText = ev.is_phishing ? "🚨 PHISHING" : "✅ LEGITIMATE";
+    const displayConfidence = ev.is_phishing ? ev.confidence : (1.0 - ev.confidence);
+
+    item.innerHTML = `
+      <div class="stream-item-top">
+        <div class="stream-time">${ev.timestamp}</div>
+        <div class="stream-badge ${badgeClass}">${verdictText} (${(displayConfidence * 100).toFixed(0)}%)</div>
+      </div>
+      <div class="stream-subject">${escapeHtml(ev.subject || "(No Subject)")}</div>
+      <div class="stream-meta">
+        <span><strong>From:</strong> ${escapeHtml(ev.sender || "Unknown")}</span>
+        <span><strong>Risk:</strong> ${ev.risk_level}</span>
+      </div>
+      ${ev.summary ? `<div class="stream-summary-snippet">${escapeHtml(ev.summary.substring(0, 140))}...</div>` : ''}
+      <div class="stream-actions">
+        <button class="btn-ghost btn-xs" onclick="openEventDetail(${idx})">Inspect AI Diagnosis</button>
+      </div>
+    `;
+    container.appendChild(item);
+  });
+}
+
+function openEventDetail(idx) {
+  const ev = cachedEvents[idx];
+  if (!ev) return;
+
+  const modal = document.getElementById("detailModal");
+  const body = document.getElementById("modalBody");
+  document.getElementById("modalTitle").textContent = (ev.is_phishing ? "🚨 Threat Diagnosis" : "✅ Safe Message Verification");
+
+  let indicatorsHtml = "";
+  if (ev.indicators && ev.indicators.length > 0) {
+    indicatorsHtml = `
+      <div class="modal-section">
+        <h4>Flagged Indicators (${ev.indicators.length})</h4>
+        <div class="modal-indicators-list">
+          ${ev.indicators.map(ind => `
+            <div class="modal-indicator-item sev-${(ind.severity || 'low').toLowerCase()}">
+              <strong>[${ind.severity}]</strong> ${escapeHtml(ind.title || '')}: ${escapeHtml(ind.detail || '')}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  let recommendationsHtml = "";
+  if (ev.recommendations && ev.recommendations.length > 0) {
+    recommendationsHtml = `
+      <div class="modal-section">
+        <h4>Recommended Security Actions</h4>
+        <ul class="modal-recs-list">
+          ${ev.recommendations.map(r => `<li>${escapeHtml(r)}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
+  let modelsHtml = "";
+  if (ev.model_scores) {
+    modelsHtml = `
+      <div class="modal-section">
+        <h4>Ensemble Model Consensus</h4>
+        <div class="modal-model-grid">
+          ${Object.entries(ev.model_scores).map(([k, v]) => `
+            <div class="modal-model-card">
+              <span class="m-name">${k.replace('_', ' ')}</span>
+              <span class="m-val ${v >= 0.5 ? 'text-danger' : 'text-success'}">${(v * 100).toFixed(1)}%</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  const modalConf = ev.is_phishing ? ev.confidence : (1.0 - ev.confidence);
+
+  body.innerHTML = `
+    <div class="modal-meta-box">
+      <div><strong>Subject:</strong> ${escapeHtml(ev.subject)}</div>
+      <div><strong>Sender:</strong> ${escapeHtml(ev.sender)}</div>
+      <div><strong>Date:</strong> ${escapeHtml(ev.email_date || ev.timestamp)}</div>
+      <div><strong>Confidence:</strong> ${(modalConf * 100).toFixed(1)}% (${ev.risk_level} Risk)</div>
+    </div>
+    ${ev.summary ? `<div class="modal-summary-box">${escapeHtml(ev.summary)}</div>` : ''}
+    ${indicatorsHtml}
+    ${modelsHtml}
+    ${recommendationsHtml}
+  `;
+
+  modal.classList.remove("hidden");
+}
+
+function closeModal() {
+  document.getElementById("detailModal").classList.add("hidden");
+}
+
+function clearFeedView() {
+  lastRenderedKey = "";
+  cachedEvents = [];
+  const container = document.getElementById("eventsContainer");
+  container.innerHTML = `
+    <div class="empty-stream" id="emptyStreamState">
+      <div class="radar-scan-anim"><div class="radar-sweep"></div></div>
+      <h3>Feed Cleared</h3>
+      <p>New arriving messages will appear automatically.</p>
+    </div>
+  `;
+}
+
+function injectSimulatedAlert() {
+  const sim = {
+    id: "sim-" + Date.now(),
+    timestamp: new Date().toLocaleTimeString(),
+    email_date: new Date().toUTCString(),
+    subject: "🚨 SECURITY ALERT: Unauthorized login attempt from Russia. Verify credentials immediately!",
+    sender: "security-team@service-account-verify.xyz",
+    is_phishing: true,
+    confidence: 0.942,
+    risk_level: "CRITICAL",
+    summary: "PhisGuard flagged this incoming message as a CRITICAL phishing threat. Detected IP-based redirection, spoofed domain, and high-urgency psychological manipulation tactics.",
+    indicators: [
+      { severity: "CRITICAL", title: "IP-Based URL Detected", detail: "Email contains raw IP login link http://185.220.101.4/login" },
+      { severity: "HIGH", title: "Suspicious TLD (.xyz)", detail: "Domain belongs to high-abuse top-level domain." },
+      { severity: "HIGH", title: "Reply-To Mismatch", detail: "Return path routes to external hacker inbox." }
+    ],
+    recommendations: [
+      "🚫 Do NOT click any links in this email",
+      "🗑️ Delete message immediately",
+      "🔒 Contact your security administrator"
+    ],
+    model_scores: {
+      naive_bayes: 0.91,
+      svm: 0.96,
+      logistic_regression: 0.93,
+      random_forest: 0.95,
+      gradient_boosting: 0.97
+    }
+  };
+
+  cachedEvents.unshift(sim);
+  renderEvents(cachedEvents);
+
+  // Trigger banner alert
+  const banner = document.getElementById("liveAlertBanner");
+  document.getElementById("alertBannerText").textContent = `Critical threat intercepted from: ${sim.sender}`;
+  banner.classList.remove("hidden");
+
+  // Increment simulated counters
+  const scanned = parseInt(document.getElementById("metricScanned").textContent) + 1;
+  const phishing = parseInt(document.getElementById("metricPhishing").textContent) + 1;
+  document.getElementById("metricScanned").textContent = scanned;
+  document.getElementById("metricPhishing").textContent = phishing;
+  document.getElementById("metricRatio").textContent = ((phishing / scanned) * 100).toFixed(0) + "%";
+
+  showToast("🚨 Simulated Phishing Email Intercepted!", "error");
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function startPolling() {
+  if (statusPollInterval) clearInterval(statusPollInterval);
+  statusPollInterval = setInterval(pollStatus, 5000);
+}
+
+function stopPolling() {
+  if (statusPollInterval) {
+    clearInterval(statusPollInterval);
+    statusPollInterval = null;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  onProviderChange();
+  pollStatus(); // Check state once on load; starts polling only if guardian is active
+});
+</script>
+{% endblock %}

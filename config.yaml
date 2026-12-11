@@ -1,0 +1,80 @@
+# PhisGuard Configuration
+# All parameters here can be overridden via environment variables or code
+
+preprocessing:
+  max_email_length: 10000
+  min_token_length: 2
+  max_token_length: 50
+  remove_stopwords: true
+  lemmatize: true
+  lowercase: true
+  remove_html: true
+  extract_urls: true
+  language: english
+
+features:
+  tfidf_max_features: 20000
+  tfidf_ngram_range: [1, 3]
+  tfidf_min_df: 2
+  tfidf_max_df: 0.95
+  tfidf_sublinear_tf: true
+
+traditional_ml:
+  test_size: 0.20
+  random_state: 42
+  cv_folds: 5
+
+  # Naive Bayes
+  naive_bayes_alpha: 0.1
+
+  # SVM
+  svm_C: 1.0
+  svm_kernel: linear
+  svm_max_iter: 1000
+
+  # Logistic Regression
+  lr_C: 1.0
+  lr_max_iter: 1000
+
+  # Random Forest
+  rf_n_estimators: 200
+  rf_max_depth: null
+
+  # Gradient Boosting
+  gb_n_estimators: 150
+  gb_learning_rate: 0.1
+  gb_max_depth: 5
+
+deep_learning:
+  max_vocab_size: 50000
+  max_sequence_length: 500
+  embedding_dim: 128
+  batch_size: 32
+  epochs: 10
+  dropout_rate: 0.3
+  learning_rate: 0.001
+  lstm_units: 128
+  lstm_layers: 2
+  cnn_filters: 128
+  cnn_kernel_sizes: [3, 4, 5]
+  early_stopping_patience: 3
+
+prediction:
+  phishing_threshold: 0.50
+  high_risk_threshold: 0.80
+  ensemble_weights:
+    naive_bayes: 0.08
+    svm: 0.20
+    logistic_regression: 0.20
+    random_forest: 0.26
+    gradient_boosting: 0.26
+
+web:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  max_content_length: 16777216   # 16 MB
+
+logging:
+  level: INFO
+  format: "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"

@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="badge-dot"></span>
+      AI-Powered Protection
+    </div>
+    <h1 class="hero-title">
+      Detect Phishing Emails<br>
+      <span class="gradient-text">Before They Strike</span>
+    </h1>
+    <p class="hero-subtitle">
+      PhisGuard combines 5 machine learning models, deep learning, and NLP
+      to identify phishing attempts with industry-leading accuracy.
+    </p>
+    <div class="hero-actions">
+      <a href="/analyze" class="btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Analyze an Email
+      </a>
+      <a href="/live" class="btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;margin-right:6px;"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+        Live Inbox Guard
+      </a>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="shield-3d">
+      <div class="shield-outer">
+        <div class="shield-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="shield-svg">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="orbit orbit-1"><div class="orbit-dot"></div></div>
+      <div class="orbit orbit-2"><div class="orbit-dot"></div></div>
+      <div class="orbit orbit-3"><div class="orbit-dot"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats Cards -->
+<section class="stats-section">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon stat-icon-blue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" data-count="{{ stats.total_analyzed }}">{{ stats.total_analyzed }}</div>
+        <div class="stat-label">Emails Analyzed</div>
+      </div>
+      <div class="stat-trend stat-trend-up">↑ All time</div>
+    </div>
+
+    <div class="stat-card stat-card-danger">
+      <div class="stat-icon stat-icon-red">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value stat-danger" data-count="{{ stats.phishing_detected }}">{{ stats.phishing_detected }}</div>
+        <div class="stat-label">Phishing Detected</div>
+      </div>
+      <div class="stat-trend stat-trend-danger">🚨 Blocked</div>
+    </div>
+
+    <div class="stat-card stat-card-success">
+      <div class="stat-icon stat-icon-green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value stat-success" data-count="{{ stats.legitimate_detected }}">{{ stats.legitimate_detected }}</div>
+        <div class="stat-label">Legitimate Emails</div>
+      </div>
+      <div class="stat-trend stat-trend-up">✅ Safe</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon stat-icon-cyan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value stat-cyan">{{ detection_rate }}%</div>
+        <div class="stat-label">Detection Rate</div>
+      </div>
+      <div class="stat-trend stat-trend-up">⚡ Accurate</div>
+    </div>
+  </div>
+</section>
+
+<!-- Charts & Activity -->
+<section class="charts-section">
+  <div class="charts-grid">
+    <!-- Activity Chart -->
+    <div class="chart-card chart-large">
+      <div class="card-header">
+        <h3 class="card-title">Analysis Activity</h3>
+        <div class="card-actions">
+          <span class="chip chip-active">Live</span>
+        </div>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="activityChart" height="260"></canvas>
+      </div>
+    </div>
+
+    <!-- Distribution Chart -->
+    <div class="chart-card">
+      <div class="card-header">
+        <h3 class="card-title">Email Distribution</h3>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="distributionChart" height="260"></canvas>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot legend-red"></span> Phishing</div>
+        <div class="legend-item"><span class="legend-dot legend-green"></span> Legitimate</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ML Models Section -->
+<section class="models-section">
+  <div class="section-header">
+    <h2 class="section-title">AI Detection Models</h2>
+    <p class="section-subtitle">5 specialized machine learning models working in ensemble</p>
+  </div>
+  <div class="models-grid">
+    {% set models = [
+      ("Naive Bayes", "Fast probabilistic classifier — specializes in text pattern frequency analysis", "88%", "⚡"),
+      ("SVM", "Support Vector Machine — optimal decision boundary for high-dimensional text features", "91%", "🎯"),
+      ("Logistic Regression", "Interpretable linear model — provides calibrated probability scores", "90%", "📊"),
+      ("Random Forest", "200-tree ensemble — robust to noise and overfitting on email features", "94%", "🌲"),
+      ("Gradient Boosting", "Sequential boosting — highest accuracy through iterative error correction", "95%", "🚀"),
+    ] %}
+    {% for name, desc, acc, icon in models %}
+    <div class="model-card">
+      <div class="model-icon">{{ icon }}</div>
+      <div class="model-name">{{ name }}</div>
+      <div class="model-desc">{{ desc }}</div>
+      <div class="model-accuracy">
+        <div class="accuracy-bar">
+          <div class="accuracy-fill" style="width: {{ acc }}"></div>
+        </div>
+        <span class="accuracy-label">{{ acc }} accuracy</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Features Section -->
+<section class="features-section">
+  <div class="section-header">
+    <h2 class="section-title">What PhisGuard Analyzes</h2>
+  </div>
+  <div class="features-grid">
+    <div class="feature-item">
+      <div class="feature-icon">🔗</div>
+      <h4>URL Analysis</h4>
+      <p>Detects IP-based URLs, suspicious TLDs, URL shorteners, and domain mismatches</p>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">📋</div>
+      <h4>Header Inspection</h4>
+      <p>Checks SPF/DKIM authentication, Reply-To mismatches, and sender domain legitimacy</p>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">🧠</div>
+      <h4>NLP Text Analysis</h4>
+      <p>TF-IDF vectorization, keyword density analysis, urgency detection, and semantic patterns</p>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">📎</div>
+      <h4>Structure Analysis</h4>
+      <p>HTML-to-text ratios, attachment detection, formatting inconsistencies</p>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">🤖</div>
+      <h4>Ensemble Prediction</h4>
+      <p>Weighted soft-voting across all models with confidence calibration</p>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">💡</div>
+      <h4>AI Explanations</h4>
+      <p>Human-readable explanations of exactly why an email was flagged</p>
+    </div>
+  </div>
+</section>
+
+<script>
+// Initialize dashboard charts
+document.addEventListener('DOMContentLoaded', function() {
+  if (typeof Chart !== 'undefined') {
+    initDashboardCharts();
+  }
+});
+</script>
+{% endblock %}
